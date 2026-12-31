@@ -1,11 +1,23 @@
 import { and, eq } from "drizzle-orm";
-import { emailAccessRequests } from "../../drizzle/schema";
+import { emailAccessRequests, roles } from "../../drizzle/schema";
 import { appendAuditLog, getDb } from "../db";
 import { ENV } from "../_core/env";
 
 const BREVO_API = "https://api.brevo.com/v3";
 export const ACCESS_APPROVED_MESSAGE =
   "Seu acesso à plataforma Voz Ativa foi aprovado! Agora você já pode acessar sua conta utilizando seu e-mail e a senha cadastrada. Seja bem-vindo(a) à nossa equipe!";
+
+const ROLE_LABELS: Record<string, string> = {
+  admin: "administrador(a)",
+  editor: "editor(a)",
+  reporter: "repórter",
+};
+
+export function accessApprovedMessage(roleKey?: string | null): string {
+  const label = roleKey ? ROLE_LABELS[roleKey] : undefined;
+  if (!label) return ACCESS_APPROVED_MESSAGE;
+  return `Seu acesso à plataforma Voz Ativa foi liberado! Agora você já pode acessar a plataforma como ${label}, utilizando seu e-mail e a senha cadastrada. Obrigado por fazer parte desse projeto — seja muito bem-vindo(a)!`;
+}
 
 export type BrevoReadinessReason =
   | "ready"
@@ -192,8 +204,10 @@ export async function sendApprovalNotification(input: {
     .select({
       email: emailAccessRequests.normalizedEmail,
       status: emailAccessRequests.status,
+      roleKey: roles.key,
     })
     .from(emailAccessRequests)
+    .leftJoin(roles, eq(emailAccessRequests.grantedRoleId, roles.id))
     .where(
       and(
         eq(emailAccessRequests.id, input.requestId),
@@ -230,8 +244,8 @@ export async function sendApprovalNotification(input: {
         sender: { email: ENV.brevoSenderEmail, name: "VOZ ATIVA" },
         to: [{ email: request.email }],
         subject: "Acesso aprovado — VOZ ATIVA",
-        textContent: ACCESS_APPROVED_MESSAGE,
-        htmlContent: `<p>${ACCESS_APPROVED_MESSAGE}</p>`,
+        textContent: accessApprovedMessage(request.roleKey),
+        htmlContent: `<p>${accessApprovedMessage(request.roleKey)}</p>`,
       }),
       signal: controller.signal,
     });
