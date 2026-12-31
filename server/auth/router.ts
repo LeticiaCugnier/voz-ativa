@@ -59,9 +59,10 @@ export const authRouter = router({
   confirmEmailChange: publicProcedure.input(z.object({token:z.string().min(1).max(256)}).strict()).mutation(async({input})=>{try{await confirmOwnEmailChange(input.token);return {success:true as const};}catch{throw new TRPCError({code:"BAD_REQUEST",message:"Token inválido ou expirado."});}}),
 
   access: authenticatedProcedure.query(async ({ ctx }) => {
-    const [permissions, isAdmin] = await Promise.all([
+    const [permissions, isAdmin, isEditor] = await Promise.all([
       getPermissionsForUser(ctx.user),
       hasAssignedRole(ctx.user, "admin"),
+      hasAssignedRole(ctx.user, "editor"),
     ]);
     return {
       isConfiguredOwner: isConfiguredOwnerAddress(ctx.user.email, ENV.ownerEmail),
@@ -71,6 +72,8 @@ export const authRouter = router({
       canPublish: permissions.includes("content.publish"),
       canCreateNews: permissions.includes("news.create"),
       canManageNews: permissions.includes("news.manage"),
+      isEditor,
+      canDeleteNews: permissions.includes("news.manage") || isAdmin || isEditor,
       canReviewNews: permissions.includes("news.review"),
       permissions,
     };
