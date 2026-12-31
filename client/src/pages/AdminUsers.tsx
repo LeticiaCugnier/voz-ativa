@@ -150,7 +150,7 @@ export default function AdminUsers() {
   if (!isAdmin) {
     return (
       <AdminShell
-        title="Pessoas e acessos"
+        title="Equipe e permissões"
         eyebrow="GESTÃO DA EQUIPE"
         userName={userName}
         onLogout={() =>
@@ -172,7 +172,7 @@ export default function AdminUsers() {
   if (usersQuery.isError && usersQuery.error.data?.code === "FORBIDDEN") {
     return (
       <AdminShell
-        title="Pessoas e acessos"
+        title="Equipe e permissões"
         eyebrow="GESTÃO DA EQUIPE"
         userName={userName}
         canReview={Boolean(access.data?.canReviewNews)}
@@ -196,7 +196,7 @@ export default function AdminUsers() {
   );
   return (
     <AdminShell
-      title="Pessoas e acessos"
+      title="Equipe e permissões"
       eyebrow="GESTÃO DA EQUIPE"
       userName={userName}
       canReview={Boolean(access.data?.canReviewNews)}

@@ -314,7 +314,7 @@ export default function AdminAccessRequests() {
             verificação externa antes de liberar o acesso.
           </span>
           <Link href="/admin/users" className="panel-card-link">
-            Pessoas e acessos <ArrowRight size={16} aria-hidden="true" />
+            Equipe e permissões <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </div>
       </section>
