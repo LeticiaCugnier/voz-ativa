@@ -117,7 +117,7 @@ export default function AdminShell({
                 href="/admin/users"
                 className={`admin-nav-link ${location.startsWith("/admin/users") ? "is-active" : ""}`}
               >
-                <Users size={18} aria-hidden="true" /> Pessoas e acessos
+                <Users size={18} aria-hidden="true" /> Equipe e permissões
               </Link>
             </>
           )}
