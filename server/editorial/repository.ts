@@ -1,4 +1,7 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { unlink } from "fs/promises";
+import path from "path";
+import { UPLOADS_DIR } from "./media-social";
 import { TRPCError } from "@trpc/server";
 import {
   auditLogs,
@@ -7,9 +10,11 @@ import {
   newsArticles,
   newsMedia,
   newsSchedules,
+  newsReviewNotes,
   newsRevisions,
   newsSources,
   newsTags,
+  socialPosts,
   sources,
   tags,
 } from "../../drizzle/schema";
@@ -521,4 +526,60 @@ export async function cancelCalendarSchedule(input: {
     });
     return { id: article.id, cancelled: true };
   });
+}
+
+
+/**
+ * Exclui o post de verdade (qualquer status, inclusive publicado).
+ * Só administrador/editor (news.manage ou papel admin/editor, checado no router).
+ * Limpa fila social, mídias ligadas, tags, fontes, revisões/notas e agendamento.
+ * Arquivo em /uploads/ só é apagado se nenhum outro post usar a mesma mídia.
+ */
+export async function deleteArticle(input: {
+  articleId: number; userId: number; canDelete: boolean;
+}) {
+  if (!input.canDelete)
+    throw new TRPCError({ code: "FORBIDDEN", message: "Excluir post exige administrador ou editor." });
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco de dados indisponível." });
+  const orphanFiles = await db.transaction(async tx => {
+    const [article] = await tx.select().from(newsArticles)
+      .where(eq(newsArticles.id, input.articleId)).limit(1).for("update");
+    if (!article)
+      throw new TRPCError({ code: "NOT_FOUND", message: "Post não encontrado." });
+    const mediaRows = await tx.select({ assetId: newsMedia.mediaAssetId, objectKey: mediaAssets.objectKey })
+      .from(newsMedia)
+      .innerJoin(mediaAssets, eq(newsMedia.mediaAssetId, mediaAssets.id))
+      .where(eq(newsMedia.newsArticleId, article.id));
+    const assetIds = [...new Set(mediaRows.map(r => r.assetId))];
+    await tx.delete(socialPosts).where(eq(socialPosts.newsArticleId, article.id));
+    await tx.delete(newsMedia).where(eq(newsMedia.newsArticleId, article.id));
+    await tx.delete(newsTags).where(eq(newsTags.newsArticleId, article.id));
+    await tx.delete(newsSources).where(eq(newsSources.newsArticleId, article.id));
+    await tx.delete(newsReviewNotes).where(eq(newsReviewNotes.newsArticleId, article.id));
+    await tx.delete(newsRevisions).where(eq(newsRevisions.newsArticleId, article.id));
+    await tx.delete(newsSchedules).where(eq(newsSchedules.newsArticleId, article.id));
+    await tx.delete(newsArticles).where(eq(newsArticles.id, article.id));
+    const files: string[] = [];
+    for (const assetId of assetIds) {
+      const [stillUsed] = await tx.select({ id: newsMedia.id }).from(newsMedia)
+        .where(eq(newsMedia.mediaAssetId, assetId)).limit(1);
+      const [inSocial] = await tx.select({ id: socialPosts.id }).from(socialPosts)
+        .where(eq(socialPosts.mediaAssetId, assetId)).limit(1);
+      if (!stillUsed && !inSocial) {
+        const key = mediaRows.find(r => r.assetId === assetId)?.objectKey;
+        await tx.delete(mediaAssets).where(eq(mediaAssets.id, assetId));
+        if (key?.startsWith("/uploads/")) files.push(path.basename(key));
+      }
+    }
+    await tx.insert(auditLogs).values({
+      actorUserId: input.userId, action: "news.deleted",
+      entityType: "news_article", entityId: String(article.id),
+      metadata: { title: article.title, slug: article.slug, previousStatus: article.status },
+    });
+    return files;
+  });
+  await Promise.all(orphanFiles.map(name =>
+    unlink(path.join(UPLOADS_DIR, name)).catch(() => undefined)));
+  return { id: input.articleId, deleted: true };
 }

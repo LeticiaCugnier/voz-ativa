@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { administratorProcedure, editorialProcedure, publicProcedure, router } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
-import { appendAuditLog } from "../db";
+import { appendAuditLog, hasAssignedRole } from "../db";
 import { generateArticleSuggestions, AI_REVIEW_MODEL } from "./ai-review";
 import {
   deleteCategory as deleteCategoryRecord,
@@ -17,7 +17,7 @@ import {
   saveSource as saveSourceRecord,
   saveTag as saveTagRecord,
 } from "./catalog";
-import { cancelCalendarSchedule, createScheduledDraft, getDraft, listArticles, saveDraft } from "./repository";
+import { cancelCalendarSchedule, createScheduledDraft, deleteArticle, getDraft, listArticles, saveDraft } from "./repository";
 import { cancelSocialPost, listArticleMedia, listSocialPosts, queueSocialPosts, uploadArticleMedia } from "./media-social";
 import {
   categoryWriteSchema,
@@ -122,6 +122,16 @@ export const editorialRouter = router({
       imageUrl: input.imageUrl ?? null, userId: ctx.user.id,
       canCreate: ctx.editorialPermissionKeys.includes("news.create"),
       canManage: ctx.editorialPermissionKeys.includes("news.manage"),
+    })),
+
+  deleteArticle: editorialProcedure
+    .input(articleIdInput)
+    .mutation(async ({ ctx, input }) => deleteArticle({
+      articleId: input.articleId, userId: ctx.user.id,
+      canDelete: ctx.editorialPermissionKeys.includes("news.manage")
+        || ctx.user.role === "admin"
+        || await hasAssignedRole(ctx.user, "admin")
+        || await hasAssignedRole(ctx.user, "editor"),
     })),
 
   calendarCancel: editorialProcedure
