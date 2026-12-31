@@ -18,6 +18,7 @@ import {
   saveTag as saveTagRecord,
 } from "./catalog";
 import { cancelCalendarSchedule, createScheduledDraft, getDraft, listArticles, saveDraft } from "./repository";
+import { cancelSocialPost, listArticleMedia, listSocialPosts, queueSocialPosts, uploadArticleMedia } from "./media-social";
 import {
   categoryWriteSchema,
   draftWriteSchema,
@@ -91,6 +92,22 @@ export const editorialRouter = router({
       canManage: ctx.editorialPermissionKeys.includes("news.manage"),
     })
   ),
+
+
+  uploadMedia: editorialProcedure.input(z.object({
+    articleId: z.number().int().positive(), fileName: z.string().max(255),
+    mimeType: z.string().max(120), dataBase64: z.string().max(70_000_000),
+    caption: z.string().max(500).nullable().optional(),
+  }).strict()).mutation(({ctx,input})=>uploadArticleMedia({...input,userId:ctx.user.id,canManage:ctx.editorialPermissionKeys.includes("news.manage")})),
+  listMedia: editorialProcedure.input(articleIdInput).query(({ctx,input})=>listArticleMedia(input.articleId,ctx.user.id,ctx.editorialPermissionKeys.includes("news.manage"))),
+  queueSocial: editorialProcedure.input(z.object({
+    articleId: z.number().int().positive(),
+    platforms: z.array(z.enum(["facebook","instagram"])).min(1),
+    caption: z.string().max(2200), scheduledAt: z.string().datetime().nullable().optional(),
+  }).strict()).mutation(({ctx,input})=>queueSocialPosts({...input,userId:ctx.user.id,canManage:ctx.editorialPermissionKeys.includes("news.manage")})),
+  listSocial: editorialProcedure.input(articleIdInput).query(({ctx,input})=>listSocialPosts(input.articleId,ctx.user.id,ctx.editorialPermissionKeys.includes("news.manage"))),
+  cancelSocial: editorialProcedure.input(z.object({id:z.number().int().positive(),articleId:z.number().int().positive()}).strict())
+    .mutation(({ctx,input})=>cancelSocialPost(input.id,input.articleId,ctx.user.id,ctx.editorialPermissionKeys.includes("news.manage"))),
 
   calendarCreate: editorialProcedure
     .input(z.object({
