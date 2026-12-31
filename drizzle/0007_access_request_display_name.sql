@@ -1,0 +1,1 @@
+ALTER TABLE `email_access_requests` ADD `display_name` varchar(160);
