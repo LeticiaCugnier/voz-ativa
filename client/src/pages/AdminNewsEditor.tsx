@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Save, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, Save, Send, Sparkles, Trash2 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import AdminShell from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
@@ -76,6 +76,13 @@ export default function AdminNewsEditor({ articleId }: Props) {
     const buf=await f.arrayBuffer(); let bin=""; const bytes=new Uint8Array(buf);
     for(let i=0;i<bytes.length;i+=32768) bin+=String.fromCharCode(...bytes.subarray(i,i+32768));
     uploadMedia.mutate({articleId,fileName:f.name,mimeType:f.type,dataBase64:btoa(bin)}); e.target.value="";}
+  const canDelete = Boolean(access.data?.canDeleteNews);
+  const deleteMutation = trpc.editorial.deleteArticle.useMutation({
+    onSuccess: async () => {
+      await Promise.all([utils.editorial.list.invalidate(), utils.editorial.publicList.invalidate()]);
+      setLocation("/admin/news");
+    },
+  });
   const submitForReview = trpc.editorial.submitForReview.useMutation({
     onSuccess: async () => {
       await utils.editorial.list.invalidate();
@@ -588,6 +595,14 @@ export default function AdminNewsEditor({ articleId }: Props) {
               </Button>
             )}
           </div>
+          {articleId && canDelete && (
+            <Button type="button" variant="outline" className="delete-user-button" disabled={deleteMutation.isPending} onClick={() => {
+              if (window.confirm(`Excluir “${form.title || "este post"}” de vez? Isso apaga o post, as mídias e a fila social dele. Não dá pra desfazer.`)) {
+                deleteMutation.mutate({ articleId });
+              }
+            }}><Trash2 size={14} aria-hidden="true" /> {deleteMutation.isPending ? "Excluindo…" : "Excluir post"}</Button>
+          )}
+          {deleteMutation.error && <div className="inline-error" role="alert">{deleteMutation.error.message || "Não foi possível excluir o post."}</div>}
           {submitForReview.error && <div className="inline-error" role="alert">{submitForReview.error.message || "Não foi possível enviar para revisão."}</div>}
           {articleId && draft.data && !savedFormMatches && <p className="muted-copy review-save-hint">Salve as alterações antes de enviar esta versão para revisão.</p>}
         </form>

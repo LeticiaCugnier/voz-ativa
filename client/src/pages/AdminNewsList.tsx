@@ -1,4 +1,4 @@
-import { ArrowRight, FilePlus2, RefreshCw } from "lucide-react";
+import { ArrowRight, FilePlus2, RefreshCw, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import AdminShell from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,12 @@ export default function AdminNewsList() {
   });
   const canManage = Boolean(access.data?.canManageNews);
   const canReview = Boolean(access.data?.canReviewNews);
+  const canDelete = Boolean(access.data?.canDeleteNews);
+  const deleteMutation = trpc.editorial.deleteArticle.useMutation({
+    onSuccess: async () => {
+      await Promise.all([utils.editorial.list.invalidate(), utils.editorial.publicList.invalidate(), articles.refetch()]);
+    },
+  });
   const archiveMutation = trpc.editorial.archivePublished.useMutation({
     onSuccess: async () => {
       await Promise.all([utils.editorial.list.invalidate(), utils.editorial.publicList.invalidate(), articles.refetch()]);
@@ -238,6 +244,13 @@ export default function AdminNewsList() {
                         ) : (
                           <span className="news-readonly">Somente leitura</span>
                         )}
+                        {canDelete && (
+                          <Button type="button" variant="outline" className="delete-user-button" disabled={deleteMutation.isPending} onClick={() => {
+                            if (window.confirm(`Excluir “${article.title}” de vez? Isso apaga o post, as mídias e a fila social dele, mesmo se já estiver publicado. Não dá pra desfazer.`)) {
+                              deleteMutation.mutate({ articleId: article.id });
+                            }
+                          }}><Trash2 size={14} aria-hidden="true" /> Excluir</Button>
+                        )}
                         {access.data?.isAdmin && article.status === "published" && (
                           <Button type="button" variant="outline" disabled={archiveMutation.isPending} onClick={() => {
                             if (window.confirm(`Retirar “${article.title}” do portal? O histórico editorial será preservado.`)) {
@@ -265,6 +278,7 @@ export default function AdminNewsList() {
           </Link>
         </div>
       </section>
+      {deleteMutation.error && <div className="inline-error" role="alert">{deleteMutation.error.message || "Não foi possível excluir o post."}</div>}
       {archiveMutation.error && <div className="inline-error" role="alert">{archiveMutation.error.message || "Não foi possível retirar a matéria do portal."}</div>}
       <p className="privacy-note">
         Rascunhos e conteúdos não publicados permanecem no ambiente privado da
