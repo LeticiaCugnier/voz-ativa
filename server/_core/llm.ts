@@ -216,7 +216,7 @@ const platformApiBase = () => {
   if (!ENV.forgeApiUrl.trim()) throw new Error("MANUS_API_URL is not configured");
   return ENV.forgeApiUrl.replace(/\/$/, "");
 };
-const resolveApiUrl = () => `${platformApiBase()}/v1/chat/completions`;
+const resolveApiUrl = () => `${platformApiBase()}/chat/completions`;
 
 const assertApiKey = () => {
   if (!ENV.forgeApiKey) {
