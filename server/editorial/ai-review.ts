@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { invokeLLM } from "../_core/llm";
 
-export const AI_REVIEW_MODEL = "gpt-5-mini";
+export const AI_REVIEW_MODEL = process.env.AI_MODEL ?? "gemini-2.5-flash";
 
 const suggestionSchema = z
   .object({
