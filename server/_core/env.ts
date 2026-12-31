@@ -38,9 +38,9 @@ export const ENV = {
     return process.env.NODE_ENV === "production";
   },
   get forgeApiUrl() {
-    return process.env.MANUS_API_URL ?? "";
+    return process.env.AI_API_URL ?? process.env.MANUS_API_URL ?? "https://generativelanguage.googleapis.com/v1beta/openai";
   },
   get forgeApiKey() {
-    return process.env.MANUS_API_KEY ?? "";
+    return process.env.AI_API_KEY ?? process.env.GEMINI_API_KEY ?? process.env.MANUS_API_KEY ?? "";
   },
 };
