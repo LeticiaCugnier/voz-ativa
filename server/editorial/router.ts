@@ -242,7 +242,7 @@ export const editorialRouter = router({
           metadata: { model: result.model, version },
         });
         return result;
-      } catch {
+      } catch (e) { console.error("[IA]", e);
         await appendAuditLog({
           actorUserId: ctx.user.id,
           action: "news.ai_review_failed",
