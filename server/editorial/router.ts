@@ -17,7 +17,7 @@ import {
   saveSource as saveSourceRecord,
   saveTag as saveTagRecord,
 } from "./catalog";
-import { getDraft, listArticles, saveDraft } from "./repository";
+import { cancelCalendarSchedule, createScheduledDraft, getDraft, listArticles, saveDraft } from "./repository";
 import {
   categoryWriteSchema,
   draftWriteSchema,
@@ -91,6 +91,28 @@ export const editorialRouter = router({
       canManage: ctx.editorialPermissionKeys.includes("news.manage"),
     })
   ),
+
+  calendarCreate: editorialProcedure
+    .input(z.object({
+      title: z.string().trim().min(1).max(220),
+      scheduledAt: z.string().datetime(),
+      imageUrl: z.string().trim().url().max(512)
+        .refine(v => /^https?:\/\//i.test(v), "Informe uma URL http ou https.")
+        .nullable().optional(),
+    }).strict())
+    .mutation(({ ctx, input }) => createScheduledDraft({
+      title: input.title, scheduledAt: new Date(input.scheduledAt),
+      imageUrl: input.imageUrl ?? null, userId: ctx.user.id,
+      canCreate: ctx.editorialPermissionKeys.includes("news.create"),
+      canManage: ctx.editorialPermissionKeys.includes("news.manage"),
+    })),
+
+  calendarCancel: editorialProcedure
+    .input(articleIdInput)
+    .mutation(({ ctx, input }) => cancelCalendarSchedule({
+      articleId: input.articleId, userId: ctx.user.id,
+      canManage: ctx.editorialPermissionKeys.includes("news.manage"),
+    })),
 
   submitForReview: editorialProcedure
     .input(versionedArticleInput)

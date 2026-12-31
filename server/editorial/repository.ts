@@ -3,7 +3,10 @@ import { TRPCError } from "@trpc/server";
 import {
   auditLogs,
   categories,
+  mediaAssets,
   newsArticles,
+  newsMedia,
+  newsSchedules,
   newsRevisions,
   newsSources,
   newsTags,
@@ -35,6 +38,7 @@ export async function listArticles(input: {
       bylineName: newsArticles.bylineName,
       createdByUserId: newsArticles.createdByUserId,
       updatedAt: newsArticles.updatedAt,
+      scheduledAt: newsArticles.scheduledAt,
       publishedAt: newsArticles.publishedAt,
       version: newsArticles.version,
     })
@@ -411,4 +415,110 @@ export async function saveDraft(
     }
     throw error;
   }
+}
+
+
+function slugifyTitle(title: string) {
+  const base = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 150);
+  return base || "postagem";
+}
+
+/** Cadastro rápido do calendário: rascunho com data programada (não publica). */
+export async function createScheduledDraft(input: {
+  title: string; scheduledAt: Date; imageUrl?: string | null;
+  userId: number; canCreate: boolean; canManage: boolean;
+}) {
+  if (!input.canCreate && !input.canManage)
+    throw new TRPCError({ code: "FORBIDDEN", message: "Você não tem permissão para criar notícias." });
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco de dados indisponível." });
+  const title = input.title.trim();
+  const imageUrl = input.imageUrl?.trim() || null;
+  return db.transaction(async tx => {
+    let slug = slugifyTitle(title);
+    for (let i = 2; ; i += 1) {
+      const [match] = await tx.select({ id: newsArticles.id }).from(newsArticles)
+        .where(eq(newsArticles.slug, slug)).limit(1);
+      if (!match) break;
+      slug = `${slugifyTitle(title)}-${i}`;
+    }
+    await tx.insert(newsArticles).values({
+      title, slug, body: "Texto a escrever.", status: "draft",
+      scheduledAt: input.scheduledAt, authorId: null,
+      createdByUserId: input.userId, updatedByUserId: input.userId, version: 1,
+    });
+    const [created] = await tx.select().from(newsArticles)
+      .where(eq(newsArticles.slug, slug)).limit(1);
+    if (!created) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível confirmar a postagem criada." });
+    if (imageUrl) {
+      const [existing] = await tx.select().from(mediaAssets)
+        .where(eq(mediaAssets.objectKey, imageUrl)).limit(1);
+      let assetId = existing?.id;
+      if (!assetId) {
+        const ext = imageUrl.split(/[?#]/)[0].split(".").pop()?.toLowerCase();
+        const mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : ext === "gif" ? "image/gif" : "image/jpeg";
+        await tx.insert(mediaAssets).values({
+          objectKey: imageUrl, mediaType: "image", mimeType: mime,
+          sizeBytes: 0, uploadedByUserId: input.userId,
+        });
+        const [asset] = await tx.select().from(mediaAssets)
+          .where(eq(mediaAssets.objectKey, imageUrl)).limit(1);
+        assetId = asset?.id;
+      }
+      if (assetId) await tx.insert(newsMedia).values({
+        newsArticleId: created.id, mediaAssetId: assetId, role: "hero", sortOrder: 0, altText: title,
+      });
+    }
+    await tx.insert(newsRevisions).values({
+      newsArticleId: created.id, revisionNumber: 1, actorUserId: input.userId,
+      action: "draft_created", changeSummary: "Postagem programada criada pelo calendário.",
+      snapshot: { title, slug, scheduledAt: input.scheduledAt.toISOString(), imageUrl },
+    });
+    await tx.insert(auditLogs).values({
+      actorUserId: input.userId, action: "news.calendar_draft_created",
+      entityType: "news_article", entityId: String(created.id),
+      metadata: { status: "draft", scheduledAt: input.scheduledAt.toISOString() },
+    });
+    return { id: created.id, slug: created.slug, scheduledAt: created.scheduledAt };
+  });
+}
+
+
+/** Cancela a programação do calendário (rascunho programado ou agendado aprovado). */
+export async function cancelCalendarSchedule(input: {
+  articleId: number; userId: number; canManage: boolean;
+}) {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco de dados indisponível." });
+  return db.transaction(async tx => {
+    const [article] = await tx.select().from(newsArticles)
+      .where(eq(newsArticles.id, input.articleId)).limit(1).for("update");
+    if (!article || !article.scheduledAt || !["draft", "scheduled"].includes(article.status))
+      throw new TRPCError({ code: "NOT_FOUND", message: "Programação não encontrada." });
+    if (!input.canManage && article.createdByUserId !== input.userId)
+      throw new TRPCError({ code: "FORBIDDEN", message: "Você não pode cancelar esta programação." });
+    if (article.status === "scheduled" && !input.canManage)
+      throw new TRPCError({ code: "FORBIDDEN", message: "Cancelar matéria agendada exige gestão editorial." });
+    const nextVersion = article.version + 1;
+    if (article.status === "scheduled")
+      await tx.update(newsSchedules).set({ status: "cancelled", updatedAt: new Date() })
+        .where(eq(newsSchedules.newsArticleId, article.id));
+    await tx.update(newsArticles).set({
+      status: article.status === "scheduled" ? "approved" : "draft",
+      scheduledAt: null, updatedByUserId: input.userId,
+      updatedAt: new Date(), version: nextVersion,
+    }).where(eq(newsArticles.id, article.id));
+    await tx.insert(newsRevisions).values({
+      newsArticleId: article.id, revisionNumber: nextVersion, actorUserId: input.userId,
+      action: "schedule_cancelled", changeSummary: "Programação cancelada pelo calendário.",
+      snapshot: { title: article.title, slug: article.slug },
+    });
+    await tx.insert(auditLogs).values({
+      actorUserId: input.userId, action: "news.calendar_schedule_cancelled",
+      entityType: "news_article", entityId: String(article.id),
+      metadata: { previousStatus: article.status },
+    });
+    return { id: article.id, cancelled: true };
+  });
 }

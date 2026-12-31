@@ -68,6 +68,7 @@ function safeHttpUrl(value: string): string | null {
 }
 
 function mediaPath(objectKey: string): string {
+  if (/^https?:\/\//i.test(objectKey)) return objectKey;
   const normalized = objectKey.replace(/^\/+/, "").replace(/^manus-storage\//, "");
   return `/manus-storage/${normalized.split("/").map(encodeURIComponent).join("/")}`;
 }
