@@ -850,3 +850,11 @@ h1, h2, h3, .brand-wordmark { font-family: "Literata", Georgia, serif; }
 .calendar-cancel{min-height:36px;padding:.3rem .7rem;background:transparent;border:1px solid #a32929;color:#8b1d18;font-weight:700;cursor:pointer}
 .calendar-weekday{font-size:.62rem}
 @media (max-width:760px){.calendar-weekday{font-size:.5rem;padding:.3rem .1rem}}
+
+/* Acesso: mesmo respiro dos demais cards */
+.people-card > .muted-copy, .access-requests-card > .muted-copy { margin: 0; padding: 0 1.3rem 1.15rem; }
+.people-card > .inline-loading, .people-card > .inline-error,
+.access-requests-card > .inline-loading, .access-requests-card > .inline-error { margin: 0 1.3rem 1.15rem; }
+.access-request-details { display: grid; gap: .3rem; }
+.access-request-details p { margin: 0; line-height: 1.55; }
+.people-card .panel-card-heading + .muted-copy { padding-top: .1rem; }
