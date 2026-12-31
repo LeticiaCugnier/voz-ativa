@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import {
   ArrowUpRight,
   ClipboardCheck,
+  CalendarDays,
   ClipboardList,
   FileText,
   LogOut,
@@ -78,6 +79,12 @@ export default function AdminShell({
             className={`admin-nav-link ${location.startsWith("/admin/news") ? "is-active" : ""}`}
           >
             <FileText size={18} aria-hidden="true" /> Posts
+          </Link>
+          <Link
+            href="/admin/calendario"
+            className={`admin-nav-link ${location.startsWith("/admin/calendario") ? "is-active" : ""}`}
+          >
+            <CalendarDays size={18} aria-hidden="true" /> Calendário
           </Link>
           <Link href="/admin/profile" className={`admin-nav-link ${location === "/admin/profile" ? "is-active" : ""}`}>
             <UserRound size={18} aria-hidden="true" /> Dados pessoais
