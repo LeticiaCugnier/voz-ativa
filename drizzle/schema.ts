@@ -663,3 +663,18 @@ export type Permission = typeof permissions.$inferSelect;
 export type NewsArticle = typeof newsArticles.$inferSelect;
 export type NewNewsArticle = typeof newsArticles.$inferInsert;
 export type ArticleRevision = typeof newsRevisions.$inferSelect;
+
+export const socialPosts = mysqlTable("social_posts", {
+  id: int("id").autoincrement().primaryKey(),
+  newsArticleId: int("news_article_id").notNull().references(() => newsArticles.id, { onDelete: "restrict" }),
+  platform: mysqlEnum("platform", ["facebook", "instagram"]).notNull(),
+  caption: text("caption").notNull(),
+  mediaAssetId: int("media_asset_id").references(() => mediaAssets.id, { onDelete: "set null" }),
+  scheduledAt: timestamp("scheduled_at"),
+  status: mysqlEnum("status", ["pending", "sent", "failed", "cancelled"]).default("pending").notNull(),
+  externalId: varchar("external_id", { length: 190 }),
+  errorMessage: varchar("error_message", { length: 500 }),
+  createdByUserId: int("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
+}, table => ({ articleIdx: index("social_posts_article_idx").on(table.newsArticleId, table.platform), queueIdx: index("social_posts_queue_idx").on(table.status, table.scheduledAt) }));
