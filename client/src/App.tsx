@@ -6,6 +6,7 @@ import AdminUsers from "@/pages/AdminUsers";
 import AdminAccessRequests from "@/pages/AdminAccessRequests";
 import AdminCatalog from "@/pages/AdminCatalog";
 import AdminNewsList from "@/pages/AdminNewsList";
+import AdminCalendar from "@/pages/AdminCalendar";
 import AdminNewsEditor from "@/pages/AdminNewsEditor";
 import AdminLogin from "@/pages/AdminLogin";
 import AdminProfile from "@/pages/AdminProfile";
@@ -47,6 +48,7 @@ function Router() {
         }}
       </Route>
       <Route path="/admin/news" component={AdminNewsList} />
+      <Route path="/admin/calendario" component={AdminCalendar} />
       <Route path="/admin/review" component={AdminReviewQueue} />
       <Route path="/admin/review/:id">
         {params => {
