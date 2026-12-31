@@ -17,6 +17,7 @@ async function startServer() {
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
+  app.use("/uploads", express.static(process.env.UPLOADS_DIR ?? "uploads"));
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
   app.post("/api/scheduled/publish-due", handlePublishDue);
   app.get("/api/platform/config.js", (_req, res) => {
