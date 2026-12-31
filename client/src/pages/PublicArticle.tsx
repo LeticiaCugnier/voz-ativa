@@ -15,6 +15,7 @@ function formatDate(value: Date | string | null) {
 }
 
 function publicMediaUrl(objectKey: string) {
+  if (/^https?:\/\//i.test(objectKey)) return objectKey;
   const clean = objectKey.replace(/^\/+/, "").replace(/^manus-storage\//, "");
   return `/manus-storage/${clean.split("/").map(encodeURIComponent).join("/")}`;
 }
