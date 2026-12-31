@@ -96,7 +96,7 @@ export async function generateArticleSuggestions(
 
   const first = await invokeLLM({
     model: AI_REVIEW_MODEL,
-    responseFormat,
+    responseFormat: { type: "json_object" as const },
     messages,
   });
   const firstContent = first.choices?.[0]?.message?.content;
