@@ -67,6 +67,15 @@ export default function AdminNewsEditor({ articleId }: Props) {
   const [slugTouched, setSlugTouched] = useState(Boolean(articleId));
   const [aiSourceForm, setAiSourceForm] = useState<FormData | null>(null);
   const aiReview = trpc.editorial.reviewWithAi.useMutation();
+  const mediaList = trpc.editorial.listMedia.useQuery({articleId: articleId ?? 0},{enabled:Boolean(articleId&&allowed),retry:false});
+  const socialList = trpc.editorial.listSocial.useQuery({articleId: articleId ?? 0},{enabled:Boolean(articleId&&allowed),retry:false});
+  const uploadMedia = trpc.editorial.uploadMedia.useMutation({onSuccess:async()=>{await mediaList.refetch();}});
+  const queueSocial = trpc.editorial.queueSocial.useMutation({onSuccess:async()=>{await socialList.refetch();}});
+  const [caption,setCaption]=useState(""); const [fb,setFb]=useState(true); const [ig,setIg]=useState(true);
+  async function onFile(e:React.ChangeEvent<HTMLInputElement>){const f=e.target.files?.[0]; if(!f||!articleId)return;
+    const buf=await f.arrayBuffer(); let bin=""; const bytes=new Uint8Array(buf);
+    for(let i=0;i<bytes.length;i+=32768) bin+=String.fromCharCode(...bytes.subarray(i,i+32768));
+    uploadMedia.mutate({articleId,fileName:f.name,mimeType:f.type,dataBase64:btoa(bin)}); e.target.value="";}
   const submitForReview = trpc.editorial.submitForReview.useMutation({
     onSuccess: async () => {
       await utils.editorial.list.invalidate();
@@ -526,6 +535,23 @@ export default function AdminNewsEditor({ articleId }: Props) {
               </p>
             </div>
           </section>
+
+          
+          {articleId && <section className="news-form-card"><h2>Foto, vídeo e áudio da reportagem</h2>
+            <p>Imagem até 10 MB, vídeo até 50 MB, áudio até 25 MB.</p>
+            <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime,audio/*" onChange={onFile} />
+            {uploadMedia.isPending && <p>Enviando…</p>}
+            {uploadMedia.error && <div className="inline-error">{uploadMedia.error.message}</div>}
+            <ul>{mediaList.data?.map(m=><li key={m.id}>{m.mediaType}: <a href={m.url} target="_blank" rel="noreferrer">{m.fileName||m.url}</a></li>)}</ul>
+            <h2>Facebook e Instagram</h2>
+            <p>Deixa foto/vídeo + texto prontos na fila. Nada é enviado até conectar as contas.</p>
+            <label><input type="checkbox" checked={fb} onChange={e=>setFb(e.target.checked)}/> Facebook</label>{" "}
+            <label><input type="checkbox" checked={ig} onChange={e=>setIg(e.target.checked)}/> Instagram</label>
+            <textarea value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Texto do post (vazio usa título + resumo)" maxLength={2200} style={{width:"100%",minHeight:80}}/>
+            <Button type="button" disabled={queueSocial.isPending||(!fb&&!ig)} onClick={()=>queueSocial.mutate({articleId,platforms:[...(fb?["facebook" as const]:[]),...(ig?["instagram" as const]:[])],caption})}>Deixar pronto na fila</Button>
+            {queueSocial.error && <div className="inline-error">{queueSocial.error.message}</div>}
+            <ul>{socialList.data?.map(x=><li key={x.id}>{x.platform} · {x.status==="pending"?"pendente":x.status}{x.scheduledAt?` · ${new Date(x.scheduledAt).toLocaleString("pt-BR")}`:""}</li>)}</ul>
+          </section>}
 
           {saving.error && (
             <div className="inline-error" role="alert">
